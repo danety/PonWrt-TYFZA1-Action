@@ -221,6 +221,9 @@ jobs:
           grep -qE "^CONFIG_TARGET_[a-z0-9_]+_generic_DEVICE_${DEVICE}=y$" .config
           grep -qE '^CONFIG_PACKAGE_.*=y$' .config
           echo "包符号数 = $(grep -cE '^CONFIG_PACKAGE_.*=y$' .config)"
+          # 守卫：ccache 必须真的被 defconfig 保留，否则缓存白配、白等两小时
+          grep -qxF "CONFIG_CCACHE=y" .config || { echo "::error::CONFIG_CCACHE 没生效，缓存配置无效"; exit 1; }
+          echo "ccache 已启用; CCACHE_DIR=$(grep -E '^CONFIG_CCACHE_DIR=' .config)"
 
       - name: 预下载源码包
         working-directory: src
@@ -232,6 +235,14 @@ jobs:
           set -o pipefail
           # BUILD_LOG=1：每个包的编译输出落到 logs/，失败时能直接看到真正的报错
           make -j4 BUILD_LOG=1 2>&1 | tee /tmp/build.log
+
+      - name: 打印 ccache 命中率（不阻断）
+        if: always()
+        working-directory: src
+        continue-on-error: true
+        run: |
+          (staging_dir/host/bin/ccache -s || ccache -s || true) 2>&1 | tee /tmp/ccache-stats.txt
+          du -sh .ccache 2>/dev/null || true
 
       - name: 失败诊断（转储失败包日志）
         if: failure()
