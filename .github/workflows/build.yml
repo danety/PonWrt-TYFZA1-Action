@@ -31,10 +31,12 @@ env:
   UPSTREAM_REPO: https://github.com/crysister/rtl9617c-immortalwrt
   PACKAGES_REPO: https://github.com/crysister/rtl9617c-packages
   DEVICE: tianyi_tyfza1_2p5g
-  # ccache：跨 run 复用编译结果（缓存 key 见 build job 的「恢复编译缓存」步）
-  CCACHE_DIR: ${{ github.workspace }}/.ccache
-  CCACHE_MAXSIZE: 5G
+  # ccache：跨 run 复用编译结果。注意 OpenWrt 的 rules.mk 会把 CCACHE_DIR 强制改成
+  # $(TOPDIR)/.ccache（= src/.ccache），所以缓存路径必须是 src/.ccache，不能自己指到别处。
+  CCACHE_MAXSIZE: 3G
   CCACHE_COMPILERCHECK: content
+  # 让构建时间/路径这类变量不参与哈希，否则每次 run 都算新对象、缓存 0 命中
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_ctime,include_file_mtime
   # 产物文件名里的 board 段由脚本自动探测，不写死
 
 jobs:
@@ -145,7 +147,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            .ccache
+            src/.ccache
             src/dl
           key: owrt-${{ runner.os }}-${{ needs.check.outputs.upstream_sha }}-${{ github.run_id }}
           restore-keys: |
